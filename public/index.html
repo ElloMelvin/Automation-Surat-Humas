@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Sistem Automasi Humas</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light py-5">
+    <div class="container bg-white p-4 shadow-sm rounded" style="max-width: 800px;">
+        <h2 class="text-center mb-4 text-primary">Automation Surat Humas</h2>
+        <form action="/download-all" method="POST">
+            <div class="row">
+                <div class="col-md-4 mb-3">
+                    <label class="form-label">Tanggal Surat</label>
+                    <input type="text" name="tanggal" class="form-control" placeholder="21 November 2025" required>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label">Kode Seminar</label>
+                    <input type="text" name="kode_seminar" class="form-control" placeholder="Sem-PHI" required>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label">Bulan Romawi</label>
+                    <input type="text" name="bulan_romawi" class="form-control" placeholder="XI" required>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Perihal</label>
+                <input type="text" name="perihal" class="form-control" placeholder="Undangan Partisipasi Acara Seminar" required>
+            </div>
+
+            <hr>
+
+            <div class="mb-3">
+                <label class="form-label fw-bold text-primary">Isi Surat untuk UKM</label>
+                <textarea name="isi_ukm" class="form-control" rows="3" placeholder="Kosongkan jika tidak ingin membuat surat UKM"></textarea>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label fw-bold text-success">Isi Surat untuk DOSEN</label>
+                <textarea name="isi_dosen" class="form-control" rows="3" placeholder="Kosongkan jika tidak ingin membuat surat Dosen"></textarea>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label fw-bold text-warning">Isi Surat untuk HIMA</label>
+                <textarea name="isi_hima" class="form-control" rows="3" placeholder="Kosongkan jika tidak ingin membuat surat HIMA"></textarea>
+            </div>
+
+            <div class="mb-3">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" value="1" id="pakaiDresscode" name="pakai_dresscode">
+                    <label class="form-check-label" for="pakaiDresscode">
+                        Tambahkan dresscode (berlaku untuk UKM & HIMA)
+                    </label>
+                </div>
+                <input type="text" class="form-control mt-2" id="dresscode" name="dresscode" placeholder="Contoh: Almameter / PDH" disabled>
+            </div>
+
+            <hr>
+
+            <div class="row">
+                <div class="col-md-4 mb-3">
+                    <label class="form-label">Hari/Tanggal Acara</label>
+                    <input type="text" name="waktu_tgl" class="form-control" placeholder="Rabu, 26 November 2025">
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label">Waktu</label>
+                    <input type="text" name="jam" class="form-control" placeholder="13.00 WIB - Selesai">
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label">Tempat</label>
+                    <input type="text" name="tempat" class="form-control" placeholder="Auditorium Lt. 2">
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100 py-3 mt-3 fw-bold">GENERATE SEMUA SURAT (ZIP)</button>
+        </form>
+    </div>
+
+    <script>
+        (function () {
+            const cb = document.getElementById('pakaiDresscode');
+            const input = document.getElementById('dresscode');
+            if (!cb || !input) return;
+
+            function sync() {
+                input.disabled = !cb.checked;
+                input.required = cb.checked;
+                if (!cb.checked) input.value = '';
+            }
+
+            cb.addEventListener('change', sync);
+            sync();
+        })();
+    </script>
+</body>
+</html>
