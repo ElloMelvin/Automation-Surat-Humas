@@ -39,9 +39,6 @@ function getAfiliasiDosen(penerima) {
 function applyAtToken(isiSurat, pengganti) {
     const text = String(isiSurat || "");
     if (!text.includes("@")) return text;
-
-    // Ganti token "@" yang berdiri sendiri (dipisah spasi/tanda baca) menjadi pengganti.
-    // Contoh: "mengundang @ untuk" -> "mengundang Ibu untuk"
     return text.replace(/(^|[\s([{"'“])@(?=($|[\s)\]}",'.;:!?”]))/g, `$1${pengganti}`);
 }
 
@@ -56,14 +53,11 @@ function parseItalicSegments(text) {
             continue;
         }
 
-        // temukan pasangan underscore berikutnya
         const j = s.indexOf("_", i + 1);
         if (j === -1) break;
 
-        // text sebelum italic
         if (i > start) parts.push({ text: s.slice(start, i), italic: false });
 
-        // text italic (boleh kosong? kalau kosong, kita treat sebagai literal underscore)
         const italicText = s.slice(i + 1, j);
         if (italicText.length === 0) {
             parts.push({ text: "_", italic: false });
@@ -87,7 +81,6 @@ function renderTextWithItalics(doc, text, x, y, options) {
         return;
     }
 
-    // Untuk justify/indent yang konsisten, indent hanya di segmen pertama.
     const baseOptions = { ...options };
     for (let idx = 0; idx < segments.length; idx += 1) {
         const seg = segments[idx];
@@ -105,8 +98,8 @@ function renderTextWithItalics(doc, text, x, y, options) {
     }
 }
 
-// 1. Parameter pakaiYth ada di sini
-function generatePDFStream(data, penerima, isiSurat, pakaiYth = true, jenisPenerima = "umum", dresscode = null) {
+// 1. Parameter nomorSurat ditambahkan, default value 1 jika tidak dioper
+function generatePDFStream(data, penerima, isiSurat, pakaiYth = true, jenisPenerima = "umum", dresscode = null, nomorSurat = 1) {
     const doc = new PDFDocument({ size: 'LETTER', margin: 72 });
     const fontReg = 'Times-Roman';
     const fontBold = 'Times-Bold';
@@ -123,17 +116,20 @@ function generatePDFStream(data, penerima, isiSurat, pakaiYth = true, jenisPener
     doc.text(`Jakarta, ${data.tanggal}`, 72, doc.y, { align: 'right', width: 468 });
     doc.moveDown(1);
 
+    // 2. Format nomor surat diletakkan setelah 'doc' diinisialisasi
+    const formattedNo = String(nomorSurat).padStart(3, '0');
     const yAwalSurat = doc.y;
     const xTitikDua = 150;
+    
     doc.text("No", marginKiri, yAwalSurat, { lineGap: 0 });
-    doc.text(`: ${penerima.kode}/${data.kode_seminar}/${data.bulan_romawi}/2025`, xTitikDua, yAwalSurat, { lineGap: 0 });
+    // Penomoran sekuensial yang benar
+    doc.text(`: ${formattedNo}/${data.kode_seminar}/${data.bulan_romawi}/2025`, xTitikDua, yAwalSurat, { lineGap: 0 });
     doc.text("Lampiran", marginKiri, yAwalSurat + 15, { lineGap: 0 });
     doc.text(": -", xTitikDua, yAwalSurat + 15, { lineGap: 0 });
     doc.font(fontReg).text("Perihal", marginKiri, yAwalSurat + 30, { lineGap: 0 });
     doc.font(fontReg).text(`: ${data.perihal}`, xTitikDua, yAwalSurat + 30, { lineGap: 0 });
     doc.moveDown(1.5);
 
-    // 2. LOGIKA KEPADA YTH: Jika pakaiYth true, gunakan "Kepada Yth."
     const teksKepada = pakaiYth ? "Kepada Yth." : "Kepada";
     doc.font(fontReg).text(teksKepada, marginKiri, doc.y, { lineGap: 0 });
     
@@ -212,31 +208,36 @@ app.post('/download-all', async (req, res) => {
         res.attachment('Surat_Humas_Final.zip');
         archive.pipe(res);
 
-        // UKM - pakaiYth = false
+        // 3. Deklarasi currentNomor HANYA SATU KALI di awal
+        let currentNomor = parseInt(req.body.nomor_awal, 10) || 1;
+
+        // UKM
         if (req.body.isi_ukm && req.body.isi_ukm.trim() !== "") {
             const pakaiDresscode = !!req.body.pakai_dresscode;
             const dresscode = pakaiDresscode ? (req.body.dresscode || "") : "";
             for (const item of LIST_UKM) {
-                const doc = generatePDFStream(req.body, item, req.body.isi_ukm, false, "ukm", dresscode);
+                // Dioperkan currentNomor++, angka bertambah otomatis
+                const doc = generatePDFStream(req.body, item, req.body.isi_ukm, false, "ukm", dresscode, currentNomor++);
                 archive.append(doc, { name: `UKM/Surat_${cleanFileName(item.nama)}.pdf` });
             }
         }
 
-        // DOSEN - pakaiYth = true
+        // DOSEN
         if (req.body.isi_dosen && req.body.isi_dosen.trim() !== "") {
             for (const item of LIST_DOSEN) {
-                // Di sini parameter ke-4 adalah "true", memicu "Kepada Yth."
-                const doc = generatePDFStream(req.body, item, req.body.isi_dosen, true, "dosen", null);
+                // Dioperkan currentNomor++, angka melanjutkan hitungan terakhir dari UKM
+                const doc = generatePDFStream(req.body, item, req.body.isi_dosen, true, "dosen", null, currentNomor++);
                 archive.append(doc, { name: `DOSEN/Surat_${cleanFileName(item.nama)}.pdf` });
             }
         }
 
-        // HIMA - pakaiYth = false
+        // HIMA
         if (req.body.isi_hima && req.body.isi_hima.trim() !== "") {
             const pakaiDresscode = !!req.body.pakai_dresscode;
             const dresscode = pakaiDresscode ? (req.body.dresscode || "") : "";
             for (const item of LIST_HIMA) {
-                const doc = generatePDFStream(req.body, item, req.body.isi_hima, false, "hima", dresscode);
+                // Dioperkan currentNomor++, angka melanjutkan hitungan terakhir dari Dosen
+                const doc = generatePDFStream(req.body, item, req.body.isi_hima, false, "hima", dresscode, currentNomor++);
                 archive.append(doc, { name: `HIMA/Surat_${cleanFileName(item.nama)}.pdf` });
             }
         }
